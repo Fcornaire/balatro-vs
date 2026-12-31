@@ -3167,19 +3167,14 @@ if self.params.is_opponent then
         for k, v in pairs(G.GAME.opponent_hands) do
             if v.visible then _poker_hands[#_poker_hands+1] = k end
         end
-        local old_hand = self.ability.to_do_poker_hand
-        self.ability.to_do_poker_hand = nil
-
-        while not self.ability.to_do_poker_hand do
-            self.ability.to_do_poker_hand = pseudorandom_element(_poker_hands, opponent_pseudoseed((self.area and self.area.config.type == 'title') and 'false_to_do' or 'to_do'))
-            if self.ability.to_do_poker_hand == old_hand then self.ability.to_do_poker_hand = nil end
-        end
+        self.ability.to_do_poker_hand = pseudorandom_element(_poker_hands, opponent_pseudoseed((self.area and self.area.config.type == 'title') and 'false_to_do' or 'to_do'))
 else
         local _poker_hands = {}
         for k, v in pairs(G.GAME.hands) do
             if SMODS.is_poker_hand_visible(k) then _poker_hands[#_poker_hands+1] = k end
         end
-        local old_hand = self.ability.to_do_poker_hand
+        local is_live = BALATRO_VS_CTX and BALATRO_VS_CTX.network.is_live
+        local old_hand = not is_live and self.ability.to_do_poker_hand
         self.ability.to_do_poker_hand = nil
 
         while not self.ability.to_do_poker_hand do

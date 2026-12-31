@@ -514,10 +514,8 @@ times = 1
 [patches.pattern]
 target = "functions/state_events.lua"
 pattern = '''for k, v in ipairs(G.playing_cards) do
-                            v.ability.discarded = nil
-                            v.ability.forced_selection = nil
-                        end'''
-position = "after"
+                            v.ability.discarded = nil'''
+position = "before"
 payload = '''
 if BALATRO_VS_CTX and BALATRO_VS_CTX.network.is_live then
     opponent_reset_idol_card()
