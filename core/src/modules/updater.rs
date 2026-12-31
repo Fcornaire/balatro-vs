@@ -144,9 +144,7 @@ impl Updater {
             .join("balatro-vs-android.zip");
 
         #[cfg(not(target_os = "android"))]
-        let download_path = dirs::download_dir()
-            .unwrap_or_else(|| dirs::home_dir().unwrap())
-            .join("balatro-vs.zip");
+        let download_path = std::env::temp_dir().join("balatro-vs.zip");
 
         let res = client
             .get(&download_url)
@@ -208,76 +206,31 @@ impl Updater {
 
         #[cfg(target_os = "windows")]
         {
-            use std::io::Write;
+            let Some(mod_folder) = crate::mod_dir() else {
+                error!("[Updater] Mod folder unknown");
+                return;
+            };
 
-            //unzip the downloaded zip
-            let download_path = dirs::download_dir()
-                .unwrap_or_else(|| dirs::home_dir().unwrap())
-                .join("balatro-vs.zip");
-            let extract_path = download_path.parent().unwrap().join("balatro-vs-update");
-            let res = unzip_file(&download_path.clone(), &extract_path.clone());
+            let download_path = std::env::temp_dir().join("balatro-vs.zip");
+            let extract_path = std::env::temp_dir().join("balatro-vs-update");
 
-            if res.is_err() {
-                error!("[Updater] Failed to unzip file {:?}", res.err());
+            if let Err(e) = unzip_file(&download_path, &extract_path) {
+                error!("[Updater] Failed to unzip file {:?}", e);
                 return;
             }
 
-            let extract_path = dirs::download_dir()
-                .unwrap_or_else(|| dirs::home_dir().unwrap())
-                .join("balatro-vs-update");
-            let main_dll_path = extract_path.join("release").join("winmm.dll");
-            let lovely_patch_path = extract_path.join("release").join("balatro-vs");
-
-            //copy the lovely patch to the mods folder
-            let lovely_mod_folder = dirs::data_dir()
-                .unwrap_or_else(|| dirs::home_dir().unwrap())
-                .join("Balatro")
-                .join("Mods")
-                .join("balatro-vs");
-
-            let res = copy_directory(&lovely_patch_path, &lovely_mod_folder);
+            let res = copy_directory(&extract_path.join("release").join("balatro-vs"), mod_folder);
             if let Err(e) = res {
-                error!("[Updater] Failed to copy the lovely patch: {:?}", e);
+                error!(
+                    "[Updater] Failed to copy the update to the mod folder: {:?}",
+                    e
+                );
+                return;
             }
 
-            //copy the main dll to the game folder
-            let game_dir = resolve_game_directory();
-            let target_path = game_dir.join("winmm.dll");
-            let current_pid = std::process::id();
-
-            let script_content = format!(
-                r#"
-                    @echo off
-                    :wait_loop
-                    tasklist /FI "PID eq {pid}" 2>NUL | find /I /N "{pid}">NUL
-                    if "%ERRORLEVEL%"=="0" (
-                        timeout /T 5 >NUL
-                        goto wait_loop
-                    )
-                    copy "{src}" "{dst}"
-                    if %errorlevel% neq 0 (
-                        echo Failed to copy file.
-                        exit /b %errorlevel%
-                    )
-                    rmdir /S /Q "{extract_path}"
-                    del "%~f0"
-                "#,
-                pid = current_pid,
-                src = main_dll_path.display(),
-                dst = target_path.display(),
-                extract_path = extract_path.display()
-            );
-
-            let script_path = game_dir.join("update_and_cleanup.bat");
-            let mut file = std::fs::File::create(&script_path).unwrap();
-            file.write_all(script_content.as_bytes()).unwrap();
-
-            std::process::Command::new("cmd")
-                .args(&["/C", script_path.to_str().unwrap()])
-                .spawn()
-                .expect("Failed to start batch script");
-
-            std::thread::sleep(std::time::Duration::from_secs(1));
+            let _ = fs::remove_dir_all(&extract_path);
+            let _ = fs::remove_file(&download_path);
+            info!("[Updater] Update will be applied on next launch");
         }
     }
 
@@ -431,30 +384,19 @@ fn copy_directory(src: &Path, dst: &Path) -> std::io::Result<()> {
     for entry in fs::read_dir(src)? {
         let entry = entry?;
         let entry_path = entry.path();
-        let dest_path = dst.join(entry.file_name());
+        let mut file_name = entry.file_name();
 
         if entry_path.is_dir() {
-            copy_directory(&entry_path, &dest_path)?;
+            copy_directory(&entry_path, &dst.join(file_name))?;
         } else {
+            if entry_path.extension().is_some_and(|ext| ext == "dll") {
+                file_name.push(".new");
+            }
+            let dest_path = dst.join(file_name);
             fs::copy(&entry_path, &dest_path)?;
             info!("[Updater] Copied {:?} to {:?}", entry_path, dest_path);
         }
     }
 
     Ok(())
-}
-
-#[cfg(target_os = "windows")]
-fn resolve_game_directory() -> std::path::PathBuf {
-    if let Ok(exe_path) = std::env::current_exe() {
-        if let Some(parent) = exe_path.parent() {
-            return parent.to_path_buf();
-        }
-    }
-
-    if let Ok(cwd) = std::env::current_dir() {
-        return cwd;
-    }
-
-    std::env::temp_dir()
 }

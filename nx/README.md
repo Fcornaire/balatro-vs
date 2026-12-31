@@ -3,11 +3,11 @@
 The balatro-vs core as a [skyline](https://github.com/skyline-dev/skyline) plugin. It runs
 next to [lovely-injector-nx](https://github.com/Fcornaire/lovely-injector-nx), which hooks
 the game, runs lovely and hands this plugin the game's Lua state
-through its C ABI. This crate is the Switch equivalent of `winmm.dll` (Windows) /
-`libwinmm.so` (Android).
+through its C ABI. This crate is the Switch equivalent of `bvs.dll` (Windows) /
+`libbvs.so` (Android).
 
 Works on hardware (tested latest Balatro 1.1.3, Atmosphere 1.11.2 and switch firmware 22.5.0)
-Switch x PC and Switch x Android matches played.
+Cross platform to PC and Android
 
 ## Requirements
 

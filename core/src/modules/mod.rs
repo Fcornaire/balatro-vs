@@ -30,15 +30,7 @@ fn no_update_marker_exists() -> bool {
 
 #[cfg(not(target_os = "switch"))]
 fn no_update_marker_exists() -> bool {
-    let Some(base) = std::env::var_os("APPDATA") else {
-        return false;
-    };
-    std::path::PathBuf::from(base)
-        .join("Balatro")
-        .join("Mods")
-        .join("balatro-vs")
-        .join("no_update")
-        .exists()
+    crate::mod_dir().is_some_and(|dir| dir.join("no_update").exists())
 }
 
 pub struct Modules {

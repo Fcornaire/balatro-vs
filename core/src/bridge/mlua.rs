@@ -7,13 +7,13 @@ use tracing::error;
 
 use crate::bridge::{self, LuaBridge, BRIDGE_LOAD, LUA_BRIDGE, LUA_BRIDGE_NAME, NATIVE_DISPATCH};
 
-pub struct MluaBridge {
-    state: AtomicPtr<lua_State>,
-}
+static STATE: AtomicPtr<lua_State> = AtomicPtr::new(std::ptr::null_mut());
+
+pub struct MluaBridge;
 
 impl MluaBridge {
     unsafe fn lua(&self) -> Lua {
-        Lua::init_from_ptr(self.state.load(Ordering::Relaxed))
+        Lua::init_from_ptr(STATE.load(Ordering::Relaxed))
     }
 }
 
@@ -63,9 +63,12 @@ pub unsafe fn install_state(state: *mut lua_State) {
         return;
     }
 
+    STATE.store(state, Ordering::Relaxed);
     if bridge::bridge().is_none() {
-        bridge::set_bridge(Box::new(MluaBridge {
-            state: AtomicPtr::new(state),
-        }));
+        bridge::set_bridge(Box::new(MluaBridge));
     }
+}
+
+pub unsafe fn global_string(state: *mut lua_State, name: &str) -> Option<String> {
+    Lua::init_from_ptr(state).globals().get(name).ok()
 }

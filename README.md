@@ -55,15 +55,14 @@ This mod runs with [lovely-injector](https://github.com/ethangreen-dev/lovely-in
 
 - In the `Release` folder, copy the `balatro-vs` folder to lovely mod folder [Step 3 of lovely manual installation](https://github.com/ethangreen-dev/lovely-injector?tab=readme-ov-file#manual-installation) . If this is the first time you are doing this, then create the folder `Mods` at `%AppData%/Balatro`
 
-- Copy the `winmm.dll` file to your balatro game folder
-
 > [!IMPORTANT]
 > **Respect the mod architecture.**  
-> **winmm.dll** file goes to your balatro game folder (something like `.../Steam/steamapps/common/Balatro`).
->
-> **balatro-vs** folder goes to lovely `Mods` folder at `%AppData%/Balatro/Mods`.
+> The **balatro-vs** folder goes to lovely `Mods` folder at `%AppData%/Balatro/Mods`
 >
 > The mod **won't** work if not
+
+> [!NOTE]
+> Older versions also required a `winmm.dll` in the game folder. It is no longer needed (keep the one from lovely)
 
 ---
 
@@ -77,7 +76,9 @@ This mod runs with [lovely-injector](https://github.com/ethangreen-dev/lovely-in
 
 ### Thunderstore
 
-A thunderstore build is a windows build, you can follow the same steps as above
+Install it from a mod manager like [r2modman](https://thunderstore.io/package/ebkr/r2modman/) and launch the game modded
+
+If you download the zip from Thunderstore yourself, extract it in its own folder inside `%AppData%/Balatro/Mods` (like `Mods/balatro-vs`)
 
 > [!IMPORTANT]
 > If you installed the mod via [Thunderstore](https://thunderstore.io/), the **auto-updater is disabled**. Updates must be applied through your Thunderstore mod manager.
@@ -110,7 +111,7 @@ More info [Switch README](./nx/README.md)
 
 ## iOS
 
-iOS support is technically feasible using [LMM (Lovely Mobile Maker)](https://lmm.shorty.systems/), but the mod need to build an additionnal native lib `winm` that i think requires a Mac, Xcode, and familiarity with the iOS build process. If you have that knowledge and would like to contribute, help is very welcome — feel free to open an issue or a pull request or ask for help!
+iOS support is technically feasible using [LMM (Lovely Mobile Maker)](https://lmm.shorty.systems/), but the mod need to build an additionnal native lib `bvs` that i think requires a Mac, Xcode, and familiarity with the iOS build process. If you have that knowledge and would like to contribute, help is very welcome, feel free to open an issue or a pull request or ask for help!
 
 # Known issue
 

@@ -37,13 +37,19 @@ jobs:
         working-directory: core
         run: cargo build --release --features with_integrity
 
+      - name: Prepare release folder
+        shell: bash
+        run: |
+          mkdir -p release
+          cp -r core/target/release/balatro-vs release/
+          cp core/target/release/bvs.dll release/balatro-vs/lovely/
+
       - name: Archive
         uses: thedoctor0/zip-release@0.7.1
         with:
           type: zip
           filename: balatro-vs.zip
-          path: ./core/target/release
-          exclusions: "**/.cargo-lock **/.fingerprint **/build **/deps **/incremental **/examples **/winmm.dll.** **/*.pdb **/*.d"
+          path: ./release
 
       - name: Upload Release
         uses: ncipollo/release-action@v1.12.0

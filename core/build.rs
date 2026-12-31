@@ -7,12 +7,11 @@ use std::{
 #[cfg(target_os = "windows")]
 fn main() {
     println!("cargo:rerun-if-changed=NULL");
+    keep_android_lib_loaded();
 
     if var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
-
-    forward_dll::forward_dll("C:\\Windows\\System32\\winmm.dll").unwrap();
 
     let paths = read_dir("../patchs").unwrap();
     let profile = var("PROFILE").unwrap_or_else(|_| "debug".to_string());
@@ -32,37 +31,45 @@ fn main() {
         }
     }
 
-    if profile == "debug" {
-        if let Some(balatro_game_path) = var("BALATRO_GAME_PATH").ok() {
-            let src = Path::new("target/debug/winmm.dll");
-            let dst = format!("{}\\winmm.dll", balatro_game_path);
-            let newer = match (fs::metadata(src), fs::metadata(&dst)) {
-                (Ok(s), Ok(d)) => match (s.modified(), d.modified()) {
-                    (Ok(s), Ok(d)) => s > d,
-                    _ => false,
-                },
-                (Ok(_), Err(_)) => true,
+    if profile == "debug" && var("BALATRO_GAME_PATH").is_ok() {
+        let appdata = var("APPDATA").unwrap();
+
+        let paths = read_dir("../patchs").unwrap();
+
+        copy_patches(
+            paths,
+            "\\Balatro\\Mods\\balatro-vs\\lovely".to_string(),
+            appdata.clone(),
+        );
+
+        let src = Path::new("target/debug/bvs.dll");
+        let dst = format!("{}\\Balatro\\Mods\\balatro-vs\\lovely\\bvs.dll", appdata);
+        let newer = match (fs::metadata(src), fs::metadata(&dst)) {
+            (Ok(s), Ok(d)) => match (s.modified(), d.modified()) {
+                (Ok(s), Ok(d)) => s > d,
                 _ => false,
-            };
-            if newer {
-                copy(src, &dst).unwrap();
+            },
+            (Ok(_), Err(_)) => true,
+            _ => false,
+        };
+        if newer {
+            if let Err(e) = copy(src, &dst) {
+                println!("cargo:warning=could not install bvs.dll to {dst}: {e}");
             }
-
-            let appdata = var("APPDATA").unwrap();
-
-            let paths = read_dir("../patchs").unwrap();
-
-            copy_patches(
-                paths,
-                "\\Balatro\\Mods\\balatro-vs\\lovely".to_string(),
-                appdata,
-            );
         }
     }
 }
 
 #[cfg(not(target_os = "windows"))]
-fn main() {}
+fn main() {
+    keep_android_lib_loaded();
+}
+
+fn keep_android_lib_loaded() {
+    if var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
+        println!("cargo:rustc-cdylib-link-arg=-Wl,-z,nodelete");
+    }
+}
 
 fn copy_patches(to_copy: ReadDir, target_path: String, target_dir: String) {
     fs::create_dir_all(format!("{}{}", target_dir, target_path)).unwrap();

@@ -150,7 +150,7 @@ function on_update()
                                                 nodes = {
                                                     {
                                                         n = G.UIT.R,
-                                                        config = { scale = 0.5, shadow = true },
+                                                        config = { align = "cm", scale = 0.5, shadow = true },
                                                         nodes = {
                                                             { n = G.UIT.T, config = { text = is_switch and ("Version " .. last_version .. " installed !") or "A new update is available !", scale = 0.85, colour = G.C.UI.TEXT_LIGHT, shadow = true } },
                                                         }
@@ -159,9 +159,7 @@ function on_update()
                                                         n = G.UIT.R,
                                                         config = { align = "cm", minw = 1.4, padding = 0.2 },
                                                         nodes = {
-                                                            is_switch and
-                                                            { n = G.UIT.T, config = { text = "Quit and restart the game to use it.", scale = 0.6, colour = G.C.UI.TEXT_LIGHT, shadow = true } } or
-                                                            nil,
+                                                            { n = G.UIT.T, config = { text = is_switch and "Quit and restart the game to use it." or "The game will close, launch it again to finish the update", scale = 0.6, colour = G.C.UI.TEXT_LIGHT, shadow = true } },
                                                         }
                                                     },
                                                     {
