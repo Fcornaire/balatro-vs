@@ -9,7 +9,7 @@
   "version": "0.6.0",
   "badge_colour": "1A5EBF",
   "priority": -1,
-  "dependencies": ["Steamodded (==26.829.0)"],
+  "dependencies": ["Steamodded (==26.1223.0)"],
   "server": {
     "protocol": "ws",
     "host": "localhost",
