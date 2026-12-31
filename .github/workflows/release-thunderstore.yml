@@ -101,8 +101,8 @@ jobs:
           outdir = "./build"
 
           [[build.copy]]
-          source = "./artifacts/balatro-vs"
-          target = "balatro-vs"
+          source = "./artifacts/balatro-vs/lovely"
+          target = "lovely"
 
           [publish]
           repository = "https://thunderstore.io"
@@ -119,11 +119,8 @@ jobs:
           ARTIFACTS_DIR="artifacts/balatro-vs"
           mkdir -p "$ARTIFACTS_DIR"
 
-          cp core/target/release/winmm.dll "$ARTIFACTS_DIR/"
-
-          if [ -d "core/target/release/balatro-vs" ]; then
-            cp -r core/target/release/balatro-vs/. "$ARTIFACTS_DIR/"
-          fi
+          cp -r core/target/release/balatro-vs/. "$ARTIFACTS_DIR/"
+          cp core/target/release/bvs.dll "$ARTIFACTS_DIR/lovely/"
 
           echo "Artifacts:"
           ls -la "$ARTIFACTS_DIR"

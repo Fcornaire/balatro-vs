@@ -7,7 +7,7 @@ edition = "2021"
 members = ["copy_lua_patchs"]
 
 [lib]
-name = "winmm"
+name = "bvs"
 crate-type = ["cdylib", "rlib"]
 
 [features]
@@ -28,9 +28,6 @@ thunderstore_build = []
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("switch"))'] }
-
-[build-dependencies.forward-dll]
-version = "0.1.13"
 
 [dependencies]
 mlua = { version = "0.10.2", features = ["lua51", "module", "async", "macros"], optional = true }
@@ -53,12 +50,7 @@ zip = { version = "2.3.0", default-features = false, features = ["deflate"] }
 
 [target.'cfg(not(target_os = "switch"))'.dependencies]
 tokio = { version = "1.16.1", features = ["full"] }
-dirs = { version = "6.0.0" }
 reqwest = { version = "0.12.14", features = ["json"] }
-
-[target.'cfg(windows)'.dependencies]
-retour = { version = "0.3.1", features = ["static-detour"] }
-windows = { version = "0.58.0", features = ["Win32_System_LibraryLoader"] }
 
 [target.aarch64-linux-android.dependencies]
 openssl = { version = "0.10", features = ["vendored"] }

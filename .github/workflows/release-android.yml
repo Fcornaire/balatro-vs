@@ -60,8 +60,8 @@ jobs:
         run: |
           mkdir -p balatro-vs/lovely
           cp patchs/* balatro-vs/lovely/
-          cp core/target/aarch64-linux-android/release/libwinmm.so balatro-vs/lovely/
-          patchelf --add-needed liblove.so balatro-vs/lovely/libwinmm.so
+          cp core/target/aarch64-linux-android/release/libbvs.so balatro-vs/lovely/
+          patchelf --add-needed liblove.so balatro-vs/lovely/libbvs.so
           sed -i 's|"protocol": "ws"|"protocol": "wss"|g' balatro-vs/lovely/bvs.json
           sed -i 's|"host": "localhost"|"host": "live.balatro-vs-matchmaking.eu"|g' balatro-vs/lovely/bvs.json
           sed -i 's|"port": 3536|"port": 0|g' balatro-vs/lovely/bvs.json

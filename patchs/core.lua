@@ -280,164 +280,88 @@ function backup_progress()
     }
 end
 
-function bvs_install_lib()
+local function file_exists(path)
+    local file = io.open(path, "rb")
+    if file then file:close() end
+    return file ~= nil
+end
+
+local function bvs_remove_legacy_winmm()
     local game_dir = love.filesystem.getSourceBaseDirectory()
     if not game_dir then return end
-    local dest = game_dir .. "/winmm.dll"
 
-    local existing = io.open(dest, "rb")
-    if existing then
-        existing:close()
-        return
+    local legacy = game_dir .. "/winmm.dll.bvs-old"
+    os.remove(legacy)
+    if not (bvs_native_dispatch or updater_check_for_update) or file_exists(legacy) then return end
+
+    os.remove(game_dir .. "/update_and_cleanup.bat")
+    if os.rename(game_dir .. "/winmm.dll", legacy) then
+        print("[BVS] Removed legacy winmm.dll")
+    end
+end
+
+local function bvs_load_windows_lib()
+    local currentWorkingDir = SMODS.NFS.getWorkingDirectory()
+    SMODS.NFS.setWorkingDirectory(BVS_MOD_DIR .. "/lovely")
+
+    if file_exists("bvs.dll.new") then
+        os.remove("bvs.dll")
+        local ok, err = os.rename("bvs.dll.new", "bvs.dll")
+        print(ok and "[BVS] Swapped in updated bvs.dll" or "[BVS] Failed to rename bvs.dll.new: " .. tostring(err))
     end
 
-    local src = nil
-    for _, p in ipairs({ "Mods/balatro-vs/winmm.dll", "Mods/winmm.dll" }) do
-        if love.filesystem.getInfo(p) then
-            src = p
-            break
+    local loader, err = package.loadlib(".\\bvs.dll", "luaopen_bvs")
+    SMODS.NFS.setWorkingDirectory(currentWorkingDir)
+    if not loader then return false, err end
+    return pcall(loader)
+end
+
+local BVS_LIB_DIR = "Mods/balatro-vs/lovely/"
+
+local function bvs_load_android_lib()
+    local lib, staged = BVS_LIB_DIR .. "libbvs.so", BVS_LIB_DIR .. "libbvs.so.new"
+    os.remove(BVS_LIB_DIR .. "libwinmm.so")
+    os.remove(BVS_LIB_DIR .. "libwinmm.so.new")
+    if love.filesystem.getInfo(staged) then
+        local ok, err = os.rename(staged, lib)
+        if ok then
+            print("[BVS] Swapped in updated libbvs.so")
+        else
+            print("[BVS] Failed to rename libbvs.so.new: " .. tostring(err))
         end
     end
 
-    if not src then
-        print("[BVS] winmm.dll missing from both the game folder and Mods")
-        BALATRO_VS_WINMM_MISSING = true
-        return
-    end
-
-    local data = love.filesystem.read(src)
-    if not data then
-        print("[BVS] Failed to read " .. src)
-        BALATRO_VS_WINMM_INSTALL_FAILED = true
-        return
-    end
-
-    local out, err = io.open(dest, "wb")
-    if not out then
-        print("[BVS] Could not open " .. dest .. " : " .. tostring(err))
-        BALATRO_VS_WINMM_INSTALL_FAILED = true
-        return
-    end
-
-    local ok = out:write(data)
-    out:close()
-    if ok then
-        love.filesystem.remove(src)
-        print("[BVS] Installed winmm.dll")
-        BALATRO_VS_WINMM_INSTALLED = true
-    else
-        print("[BVS] Failed to write winmm.dll to " .. dest)
-        BALATRO_VS_WINMM_INSTALL_FAILED = true
-    end
+    local loader, err = package.loadlib(lib, "luaopen_bvs")
+    if not loader then return false, err end
+    return pcall(loader)
 end
 
-function on_winmm_installed()
-    play_sound('whoosh', 1)
+function bvs_load_native()
+    local os_name = love.system.getOS()
+    local ok, err = true, nil
+    if os_name == "Windows" then
+        bvs_remove_legacy_winmm()
+        ok, err = bvs_load_windows_lib()
+    elseif os_name == "Android" then
+        ok, err = bvs_load_android_lib()
+    end
 
-    local failed = BALATRO_VS_WINMM_INSTALL_FAILED and not BALATRO_VS_WINMM_INSTALLED
+    if not ok then
+        print("[BVS] Failed to load the native lib: " .. tostring(err))
+        BALATRO_VS_NATIVE_MISSING = true
+        return
+    end
 
-    G.FUNCS.overlay_menu {
-        definition =
-            create_UIBox_generic_options({
-                back_func = 'bvs_winmm_quit',
-                contents = {
-                    create_tabs(
-                        {
-                            scale = 1.5,
-                            tabs =
-                            {
-                                {
-                                    chosen = true,
-                                    label = "Balatro versus",
-                                    tab_definition_function = function()
-                                        if failed then
-                                            return
-                                            {
-                                                n = G.UIT.ROOT,
-                                                config = { align = "cm", padding = 0.2, colour = G.C.BLACK, r = 0.1, emboss = 0.05, minh = 6, minw = 6 },
-                                                nodes = {
-                                                    {
-                                                        n = G.UIT.R,
-                                                        config = { scale = 0.5, shadow = true },
-                                                        nodes = {
-                                                            { n = G.UIT.T, config = { text = "Could not auto-install winmm.dll (mod file).", scale = 0.85, colour = G.C.UI.TEXT_LIGHT, shadow = true } },
-                                                        }
-                                                    },
-                                                    {
-                                                        n = G.UIT.R,
-                                                        config = { align = "cm", minw = 1.4, padding = 0.2 },
-                                                        nodes = {}
-                                                    },
-                                                    {
-                                                        n = G.UIT.R,
-                                                        config = { align = "cm", minw = 1.4, padding = 0.1 },
-                                                        nodes = {
-                                                            { n = G.UIT.T, config = { text = "Please copy winmm.dll from your Mods\\balatro-vs folder", scale = 0.7, colour = G.C.UI.TEXT_LIGHT, shadow = true } },
-                                                        }
-                                                    },
-                                                    {
-                                                        n = G.UIT.R,
-                                                        config = { align = "cm", minw = 1.4, padding = 0.1 },
-                                                        nodes = {
-                                                            { n = G.UIT.T, config = { text = "into your Balatro game folder, then restart or reinstall the mod.", scale = 0.7, colour = G.C.UI.TEXT_LIGHT, shadow = true } },
-                                                        }
-                                                    },
-                                                    {
-                                                        n = G.UIT.R,
-                                                        config = { align = "cm", minw = 1.4, padding = 0.2 },
-                                                        nodes = {}
-                                                    },
-                                                }
-                                            }
-                                        else
-                                            return
-                                            {
-                                                n = G.UIT.ROOT,
-                                                config = { align = "cm", padding = 0.2, colour = G.C.BLACK, r = 0.1, emboss = 0.05, minh = 6, minw = 6 },
-                                                nodes = {
-                                                    {
-                                                        n = G.UIT.R,
-                                                        config = { scale = 0.5, shadow = true },
-                                                        nodes = {
-                                                            { n = G.UIT.T, config = { text = "Installation is now complete!", scale = 0.85, colour = G.C.UI.TEXT_LIGHT, shadow = true } },
-                                                        }
-                                                    },
-                                                    {
-                                                        n = G.UIT.R,
-                                                        config = { align = "cm", minw = 1.4, padding = 0.2 },
-                                                        nodes = {}
-                                                    },
-                                                    {
-                                                        n = G.UIT.R,
-                                                        config = { align = "cm", minw = 1.4, padding = 0.1 },
-                                                        nodes = {
-                                                            { n = G.UIT.T, config = { text = "Please restart Balatro to finish.", scale = 0.7, colour = G.C.UI.TEXT_LIGHT, shadow = true } },
-                                                        }
-                                                    },
-                                                    {
-                                                        n = G.UIT.R,
-                                                        config = { align = "cm", minw = 1.4, padding = 0.2 },
-                                                        nodes = {}
-                                                    },
-                                                }
-                                            }
-                                        end
-                                    end
-                                }
-                            }
-                        }),
-                }
-            })
-    }
+    if bvs_bridge_load then bvs_bridge_load() end
 end
 
-function on_winmm_missing()
+function on_native_missing()
     play_sound('whoosh', 1)
 
     G.FUNCS.overlay_menu {
         definition =
             create_UIBox_generic_options({
-                back_func = 'bvs_winmm_quit',
+                back_func = 'bvs_native_quit',
                 contents = {
                     create_tabs(
                         {

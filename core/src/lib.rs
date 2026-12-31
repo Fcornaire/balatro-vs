@@ -24,33 +24,28 @@ pub(crate) fn run_thread_start_hook() {
     }
 }
 
+#[cfg(not(target_os = "switch"))]
+static MOD_DIR: OnceCell<std::path::PathBuf> = OnceCell::new();
+
+#[cfg(not(target_os = "switch"))]
+pub fn mod_dir() -> Option<&'static std::path::Path> {
+    MOD_DIR.get().map(|dir| dir.as_path())
+}
+
 pub fn get_bvs_config() -> &'static Arc<BvsConfig> {
     static INSTANCE: OnceCell<Arc<BvsConfig>> = OnceCell::new();
     INSTANCE.get_or_init(|| {
         #[cfg(target_os = "windows")]
         {
-            use std::fs;
-            use std::path::PathBuf;
-            if let Ok(app_data_dir) = std::env::var("APPDATA") {
-                let mod_folder = PathBuf::from(app_data_dir)
-                    .join("Balatro")
-                    .join("Mods")
-                    .join("balatro-vs")
-                    .join("lovely");
-
-                let config_path = mod_folder.join("bvs.json");
-                if let Ok(config_content) = fs::read_to_string(config_path) {
-                    match serde_json::from_str::<BvsConfig>(&config_content) {
-                        Ok(config) => return Arc::new(config),
-                        Err(e) => {
-                            panic!("[bvs_config] Failed to parse config: {:?}", e);
-                        }
-                    }
-                } else {
-                    panic!("[bvs_config] Could not read config file");
-                }
-            }
-            panic!("[bvs_config] Could not find app data directory");
+            let path = mod_dir()
+                .expect("[bvs_config] mod folder unknown")
+                .join("lovely")
+                .join("bvs.json");
+            let content = std::fs::read_to_string(&path)
+                .unwrap_or_else(|e| panic!("[bvs_config] Could not read {path:?}: {e}"));
+            let config = serde_json::from_str::<BvsConfig>(&content)
+                .unwrap_or_else(|e| panic!("[bvs_config] Failed to parse config: {e:?}"));
+            return Arc::new(config);
         }
 
         #[cfg(not(target_os = "windows"))]
@@ -172,11 +167,7 @@ fn create_log_file() -> Option<std::fs::File> {
 
     use time::OffsetDateTime;
 
-    let dir = PathBuf::from(std::env::var("APPDATA").ok()?)
-        .join("Balatro")
-        .join("Mods")
-        .join("balatro-vs")
-        .join("logs");
+    let dir = mod_dir()?.join("logs");
     create_dir_all(&dir).ok()?;
 
     let mut logs: Vec<PathBuf> = read_dir(&dir)
@@ -236,7 +227,7 @@ fn init_tracing_with_file() {
 
     let file_filter = tracing_subscriber::filter::Targets::new()
         .with_default(tracing::Level::INFO)
-        .with_target("winmm", tracing::Level::DEBUG)
+        .with_target("bvs", tracing::Level::DEBUG)
         .with_target("matchbox_socket", tracing::Level::DEBUG);
 
     let _ = tracing_subscriber::registry()
@@ -245,71 +236,49 @@ fn init_tracing_with_file() {
         .try_init();
 }
 
-/// Windows `winmm.dll` proxy, hooks `luaL_newstate` and installs the
-/// bridge into every state the game creates
+/// Pin our dll so that SMODS restarts dont break the game
 #[cfg(all(target_os = "windows", feature = "mlua"))]
-mod windows_symbols {
-    use super::*;
-    use mlua::lua_State;
-    use retour::static_detour;
+unsafe fn keep_dll_loaded() {
     use std::ffi::c_void;
-    use windows::core::{s, w};
-    use windows::Win32::Foundation::HINSTANCE;
-    use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 
-    static_detour! {
-        pub static LuaLNewState_Detour: unsafe extern "C" fn() -> *mut lua_State;
+    extern "system" {
+        fn GetModuleHandleExW(flags: u32, address: *const c_void, module: *mut *mut c_void) -> i32;
     }
+    const PIN: u32 = 1;
+    const FROM_ADDRESS: u32 = 4;
 
-    unsafe extern "C" fn lua_newstatex_detour() -> *mut lua_State {
-        debug!("New lua state to hook!");
-
-        let state = LuaLNewState_Detour.call();
-        bridge::mlua::install_state(state);
-
-        state
-    }
-
-    #[no_mangle]
-    #[allow(non_snake_case)]
-    unsafe extern "system" fn DllMain(_: HINSTANCE, reason: u32, _: *const c_void) -> u8 {
-        if reason != 1 {
-            return 1;
-        }
-
-        init_tracing_with_file();
-
-        let handle = LoadLibraryW(w!("lua51.dll")).unwrap();
-        let proc_newstate = GetProcAddress(handle, s!("luaL_newstate")).unwrap();
-        let fn_target_newstate =
-            std::mem::transmute::<_, unsafe extern "C" fn() -> *mut lua_State>(proc_newstate);
-
-        LuaLNewState_Detour
-            .initialize(fn_target_newstate, || lua_newstatex_detour())
-            .unwrap()
-            .enable()
-            .unwrap();
-
-        1
-    }
+    let mut module = std::ptr::null_mut();
+    GetModuleHandleExW(
+        PIN | FROM_ADDRESS,
+        luaopen_bvs as *const c_void,
+        &mut module,
+    );
 }
 
-/// Android / Linux, loaded from Lua with `package.loadlib`
-#[cfg(all(any(target_os = "linux", target_os = "android"), feature = "mlua"))]
-mod linux_symbols {
-    use super::*;
-    use mlua::lua_State;
+#[cfg(feature = "mlua")]
+#[no_mangle]
+pub unsafe extern "C" fn luaopen_bvs(lua: *mut mlua::lua_State) -> i32 {
+    #[cfg(target_os = "windows")]
+    keep_dll_loaded();
 
-    #[no_mangle]
-    pub unsafe extern "C" fn luaopen_winmm(lua: *mut lua_State) -> i32 {
-        tracing_subscriber::fmt()
+    if let Some(dir) = bridge::mlua::global_string(lua, "BVS_MOD_DIR") {
+        let _ = MOD_DIR.set(dir.into());
+    }
+
+    static TRACING: std::sync::Once = std::sync::Once::new();
+    TRACING.call_once(|| {
+        #[cfg(target_os = "windows")]
+        init_tracing_with_file();
+
+        #[cfg(not(target_os = "windows"))]
+        let _ = tracing_subscriber::fmt()
             .compact()
             .with_max_level(tracing::Level::DEBUG)
             .with_ansi(false)
-            .init();
+            .try_init();
+    });
 
-        bridge::mlua::install_state(lua);
+    bridge::mlua::install_state(lua);
 
-        0
-    }
+    0
 }

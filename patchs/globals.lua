@@ -29,14 +29,12 @@ G.FUNCS.versus_friendlies_start_pairing = function(e)
 end
 
 G.FUNCS.versus_is_up_to_date = function(e)
-    if (BALATRO_VS_WINMM_INSTALLED or BALATRO_VS_WINMM_INSTALL_FAILED or BALATRO_VS_WINMM_MISSING) and not BALATRO_VS_WINMM_SHOWN then
-        BALATRO_VS_WINMM_SHOWN = true
+    if BALATRO_VS_NATIVE_MISSING then
         e.config.colour = G.C.UI.BACKGROUND_INACTIVE
         e.config.button = nil
-        if BALATRO_VS_WINMM_MISSING then
-            on_winmm_missing()
-        else
-            on_winmm_installed()
+        if not BALATRO_VS_NATIVE_MISSING_SHOWN then
+            BALATRO_VS_NATIVE_MISSING_SHOWN = true
+            on_native_missing()
         end
         return
     end
@@ -75,7 +73,7 @@ G.FUNCS.updater_update_bvs = function()
     end
 end
 
-G.FUNCS.bvs_winmm_quit = function()
+G.FUNCS.bvs_native_quit = function()
     G.FUNCS.quit()
 end
 
